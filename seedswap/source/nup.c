@@ -254,7 +254,7 @@ Nup *nup_open(NupReadFn read, void *user, uint64_t size, char *err, size_t errn)
         if (!n->titles[i].update && !n->titles[i].addon && (n->titles[i].title_id & 0xfff) == 0 && n->base < 0) n->base = i;
     for (int i = 0; n->base < 0 && i < n->count; i++) {
         const NupTitle *u = &n->titles[i];
-        if (!u->update || (u->title_id & 0xfff) != 0x800 || u->exefs == NUP_NONE) continue;
+        if (!u->update || u->exefs == NUP_NONE) continue;
         NupTitle *b = &n->titles[n->count];
         *b = *u;
         b->title_id = u->title_id & ~0xfffull;
@@ -272,7 +272,7 @@ Nup *nup_open(NupReadFn read, void *user, uint64_t size, char *err, size_t errn)
     n->newest = n->base;
     for (int i = 0; n->base >= 0 && i < n->count; i++) {
         const NupTitle *x = &n->titles[i];
-        if (x->update && x->title_id == (n->titles[n->base].title_id | 0x800) &&
+        if (x->update && (x->title_id & ~0xfffull) == n->titles[n->base].title_id &&
             (n->newest == n->base || x->version > n->titles[n->newest].version))
             n->newest = i;
     }
