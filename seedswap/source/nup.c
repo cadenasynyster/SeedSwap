@@ -50,8 +50,8 @@ struct Nup {
     uint32_t ndirs;
     uint64_t nfiles, nchildren, names_size;
     const uint8_t *dirs, *files, *children, *names;
-    NupTitle titles[MAX_TITLES];
-    uint64_t blob_off[MAX_TITLES], blob_size[MAX_TITLES];
+    NupTitle titles[MAX_TITLES + 1];
+    uint64_t blob_off[MAX_TITLES + 1], blob_size[MAX_TITLES + 1];
     int count, base, newest;
     // a read cache for the many small files
     uint8_t *cache;
@@ -187,7 +187,7 @@ Nup *nup_open(NupReadFn read, void *user, uint64_t size, char *err, size_t errn)
             snprintf(err, errn, "The .nup packs files in a way SeedSwap does not read (codec %u).", codec);
             goto bad;
         }
-        if (!name_ok(n, e) || (codec == CODEC_RAW ? stored != fsize : !stored || !fsize) || off > size ||
+        if (!name_ok(n, e) || (codec == CODEC_RAW ? stored != fsize : !stored) || off > size ||
             stored > size - off) {
             fail(err, errn, "A file entry in the .nup is damaged or points outside the file.");
             goto bad;
@@ -252,6 +252,18 @@ Nup *nup_open(NupReadFn read, void *user, uint64_t size, char *err, size_t errn)
     }
     for (int i = 0; i < n->count; i++)
         if (!n->titles[i].update && !n->titles[i].addon && (n->titles[i].title_id & 0xfff) == 0 && n->base < 0) n->base = i;
+    for (int i = 0; n->base < 0 && i < n->count; i++) {
+        const NupTitle *u = &n->titles[i];
+        if (!u->update || (u->title_id & 0xfff) != 0x800 || u->exefs == NUP_NONE) continue;
+        NupTitle *b = &n->titles[n->count];
+        *b = *u;
+        b->title_id = u->title_id & ~0xfffull;
+        b->update = false;
+        b->version = 0;
+        n->blob_off[n->count] = n->blob_off[i];
+        n->blob_size[n->count] = n->blob_size[i];
+        n->base = n->count++;
+    }
     if (n->base < 0 && !nup_addon_count(n)) {
         fail(err, errn, n->titles[0].update ? "The .nup holds an update without its game. Use a .nup with the game in it."
                                             : "The .nup holds no base game.");
